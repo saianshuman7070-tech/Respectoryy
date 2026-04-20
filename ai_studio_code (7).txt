@@ -1,0 +1,49 @@
+import { useState, useRef } from 'react';
+import { X, Upload, Loader2 } from 'lucide-react';
+import { addTrend, uploadImage } from '../lib/trendService';
+import { motion } from 'motion/react';
+
+export default function AdminPanel({ onClose }: { onClose: () => void }) {
+  const [formData, setFormData] = useState({ title: '', description: '', prompt: '' });
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) return setError("Please select an image from your gallery.");
+    setLoading(true);
+    try {
+      const imageUrl = await uploadImage(file);
+      await addTrend({ ...formData, image: imageUrl });
+      onClose();
+    } catch (err: any) { setError(err.message); }
+    setLoading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="w-full max-w-lg glass p-8 rounded-[2rem]">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-black uppercase italic">Vortex Upload</h2>
+          <X onClick={onClose} className="cursor-pointer" />
+        </div>
+        <form onSubmit={handleUpload} className="space-y-4">
+          <div onClick={() => fileInput.current?.click()} className="h-40 border-2 border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center bg-white/5 hover:border-[#00f2ff] cursor-pointer">
+            <input type="file" ref={fileInput} className="hidden" accept="image/*" onChange={e => setFile(e.target.files?.[0] || null)} />
+            <Upload className="mb-2" />
+            <span className="text-[10px] font-bold uppercase">{file ? file.name : "Select from Gallery"}</span>
+          </div>
+          <input required placeholder="Title" className="w-full bg-black/40 p-4 rounded-xl outline-none border border-white/5" onChange={e => setFormData({...formData, title: e.target.value})} />
+          <textarea required placeholder="Description" className="w-full bg-black/40 p-4 rounded-xl outline-none border border-white/5" onChange={e => setFormData({...formData, description: e.target.value})} />
+          <textarea required placeholder="Prompt" className="w-full bg-black/40 p-4 rounded-xl outline-none border border-[#00f2ff]/30 font-mono text-xs" onChange={e => setFormData({...formData, prompt: e.target.value})} />
+          <button disabled={loading} className="w-full py-4 bg-white text-black font-black uppercase text-xs rounded-xl hover:bg-[#00f2ff]">
+            {loading ? <Loader2 className="animate-spin inline" /> : "Publish Trends"}
+          </button>
+          {error && <p className="text-red-500 text-[10px] text-center font-bold">{error}</p>}
+        </form>
+      </motion.div>
+    </div>
+  );
+}
